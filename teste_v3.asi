@@ -1,0 +1,22 @@
+
+        funcao main() {
+            // TESTE V2: VETORES
+            // Cria vetor tamanho 5
+            meu_vetor[5].inteiro;
+
+            // TESTE V1: LOOP FOR (PARA)
+            // Obs: Sintaxe exige ; após o incremento no parser
+            ate(i.inteiro = 0; i < 5; i = i + 1;) {
+                meu_vetor[i] = i * 10;
+            }
+
+            // TESTE V3: CASTING + CONSTANT FOLDING
+            x.inteiro = 10 + 5;
+            y.decimal = 3.99;
+            z.inteiro = (inteiro) y; // Cast float -> int
+
+            res.inteiro = meu_vetor[2]; // Deve ser 20
+            escreva(res);
+            escreva(z); // Deve ser 3
+        }
+        

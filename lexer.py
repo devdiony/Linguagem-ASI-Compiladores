@@ -11,10 +11,11 @@ Alunos: Carlos Eduardo,
 """
 # lexer.py
 # ------------------------------
-# Lexer (tokenizador) da linguagem ASI
+# Lexer da linguagem ASI
 # ------------------------------
 
 import re
+
 
 class Token:
     def __init__(self, tipo, valor, linha=None, coluna=None):
@@ -24,119 +25,87 @@ class Token:
         self.coluna = coluna
 
     def __repr__(self):
-        return f"Token({self.tipo!r}, {self.valor!r}, L{self.linha} C{self.coluna})"
+        return f"Token({self.tipo}, '{self.valor}', L{self.linha}:C{self.coluna})"
+
 
 class Lexer:
     def __init__(self, codigo_fonte):
         self.codigo_fonte = codigo_fonte
         self.tokens = []
         self.linha_atual = 1
-        self.coluna_atual = 1
 
-    def criar_tokens(self):
-        # Ordem importa: padrões mais específicos/longos primeiro
-        token_especificacoes = [
-            # --- Ignorados ---
-            ('NOVA_LINHA', r'\r\n|\n|\r'),      # suporta CRLF e LF
-            ('ESPACO_OU_TAB', r'[ \t]+'),
+        self.token_specs = [
+            # Ignorar
+            ('NOVA_LINHA', r'\r\n|\n|\r'),
+            ('ESPACO', r'[ \t]+'),
             ('COMENTARIO', r'//.*'),
 
-            # --- Palavras-chave ---
-            ('PALAVRA_CHAVE_SE', r'se\b'),
-            # aceita 'eSe' (compatível com seu teste), e também 'senao' e 'else'
-            ('PALAVRA_CHAVE_ELSE', r'(?:eSe|senao|else)\b'),
-            ('PALAVRA_CHAVE_FOR', r'ate\b'),
-            ('PALAVRA_CHAVE_WHILE', r'ateQue\b'),
-            ('PALAVRA_CHAVE_ESCREVA', r'escreva\b'),
-            ('PALAVRA_CHAVE_COPIAR_TEXTO', r'copiar_texto\b'),
-            ('LITERAL_BOOLEANO', r'verdadeiro\b|falso\b'),
+            # Palavras-chave
+            ('KW_SE', r'se\b'),
+            ('KW_SENAO', r'(?:eSe|senao|else)\b'),
+            ('KW_ENQUANTO', r'ateQue\b'),
+            ('KW_PARA', r'ate\b'),
+            ('KW_ESCREVA', r'escreva\b'),
+            ('KW_FUNCAO', r'funcao\b'),  # NOVO
+            ('KW_RETORNE', r'retorne\b'),  # NOVO
 
-            # --- Tipos ---
-            ('TIPO_INTEIRO', r'inteiro\b'),
-            ('TIPO_DECIMAL', r'decimal\b'),
-            ('TIPO_DUPLO', r'duplo\b'),
-            ('TIPO_CARACTERE', r'caractere\b'),
-            ('TIPO_BOOLEANO', r'booleano\b'),
-            ('TIPO_TEXTO', r'texto\b'),
+            # Tipos
+            ('TIPO_INT', r'inteiro\b'),
+            ('TIPO_FLOAT', r'decimal\b'),
+            ('TIPO_BOOL', r'booleano\b'),
+            ('TIPO_CHAR', r'caractere\b'),
+            ('TIPO_VOID', r'vazio\b'),  # NOVO
 
-            # --- Operadores e Delimitadores ---
-            ('OPERADOR_RELACIONAL', r'<=|>=|==|!=|>|<'),
-            ('OPERADOR_ARITMETICO', r'\+|-|\*|/'),
-            ('OPERADOR_ATRIBUICAO', r'='),
-            ('PONTO_VIRGULA', r';'),
+            # Literais
+            ('LIT_BOOL', r'verdadeiro\b|falso\b'),
+            ('LIT_FLOAT', r'\d+\.\d+'),
+            ('LIT_INT', r'\d+'),
+            ('LIT_CHAR', r"'([^'\\]|\\.)'"),
+            ('LIT_STRING', r'"([^"\\]|\\.)*"'),
+
+            # Operadores
+            ('OP_REL', r'<=|>=|==|!=|>|<'),
+            ('OP_ARIT', r'\+|-|\*|/'),
+            ('ATRIB', r'='),
+            ('PV', r';'),
             ('PONTO', r'\.'),
             ('VIRGULA', r','),
-            ('PARENTESE_ABRE', r'\('),
-            ('PARENTESE_FECHA', r'\)'),
-            ('CHAVE_ABRE', r'\{'),
-            ('CHAVE_FECHA', r'\}'),
-            ('COLCHETE_ABRE', r'\['),
-            ('COLCHETE_FECHA', r'\]'),
+            ('ABRE_PAR', r'\('),
+            ('FECHA_PAR', r'\)'),
+            ('ABRE_CHAVE', r'\{'),
+            ('FECHA_CHAVE', r'\}'),
+            ('ABRE_COL', r'\['),
+            ('FECHA_COL', r'\]'),
 
-            # --- Literais ---
-            ('NUMERO_DECIMAL', r'\d+\.\d+'),
-            ('NUMERO_INTEIRO', r'\d+'),
-            ('LITERAL_CARACTERE', r"'([^'\\]|\\.)'"),
-            ('LITERAL_TEXTO', r'"([^"\\]|\\.)*"'),
-
-            # --- Identificadores ---
-            ('IDENTIFICADOR', r'[a-zA-Z_][a-zA-Z0-9_]*'),
-
-            # --- Erro ---
+            ('ID', r'[a-zA-Z_][a-zA-Z0-9_]*'),
             ('ERRO', r'.'),
         ]
 
-        # Compila regex de todos os tokens (grupos nomeados)
-        regex_tokens = '|'.join(f'(?P<{nome}>{padrao})' for (nome, padrao) in token_especificacoes)
-        padrao_compilado = re.compile(regex_tokens)
+        regex_parts = []
+        for name, pattern in self.token_specs:
+            regex_parts.append(f'(?P<{name}>{pattern})')
+        self.regex = re.compile('|'.join(regex_parts))
 
-        self.linha_atual = 1
-        posicao_linha = 0  # índice do início da linha atual no texto total
-
-        for match in padrao_compilado.finditer(self.codigo_fonte):
+    def criar_tokens(self):
+        pos_linha_inicio = 0
+        for match in self.regex.finditer(self.codigo_fonte):
             tipo = match.lastgroup
-            valor = match.group(tipo)
-            coluna = match.start() - posicao_linha + 1
+            valor = match.group()
 
             if tipo == 'NOVA_LINHA':
                 self.linha_atual += 1
-                posicao_linha = match.end()
+                pos_linha_inicio = match.end()
                 continue
-            elif tipo in ('ESPACO_OU_TAB', 'COMENTARIO'):
+            elif tipo in ('ESPACO', 'COMENTARIO'):
                 continue
-            elif tipo == 'LITERAL_CARACTERE':
-                valor = valor[1:-1].encode().decode('unicode_escape')
-            elif tipo == 'LITERAL_TEXTO':
-                valor = valor[1:-1].encode().decode('unicode_escape')
             elif tipo == 'ERRO':
-                raise Exception(f"Erro Léxico: Caractere inesperado '{valor}' "
-                                f"na linha {self.linha_atual}, coluna {coluna}")
+                coluna = match.start() - pos_linha_inicio + 1
+                raise SyntaxError(f"Erro Léxico: Caractere ilegal '{valor}' na linha {self.linha_atual}")
 
+            if tipo in ['LIT_CHAR', 'LIT_STRING']:
+                valor = valor[1:-1]
+
+            coluna = match.start() - pos_linha_inicio + 1
             self.tokens.append(Token(tipo, valor, self.linha_atual, coluna))
 
         return self.tokens
-
-# Bloco de Teste (opcional)
-if __name__ == "__main__":
-    codigo_teste = r"""
-// Exemplo ASI
-velocidade.decimal = 99.5;
-nome.texto = "Teste\nCom\tEscapes";
-letra.caractere = 'B';
-ativo.booleano = falso;
-
-se (velocidade > 100.0) {
-    ativo = verdadeiro;
-} eSe {
-    ativo = falso;
-}
-"""
-    try:
-        lexer = Lexer(codigo_teste)
-        tokens_gerados = lexer.criar_tokens()
-        print("--- Tokens Gerados (Teste Interno) ---")
-        for token in tokens_gerados:
-            print(token)
-    except Exception as e:
-        print(f"--- ERRO NO LEXER (Teste Interno) ---")
-        print(e)

@@ -9,84 +9,113 @@ Alunos: Carlos Eduardo,
         Manel,
         Sergio Filho.
 """
-# main.py
+# main.py - Pipeline V3
+# ------------------------------
 
-try:
-    from lexer import Lexer, Token
-except ImportError:
-    print("Erro: Arquivo 'lexer.py' não encontrado.")
-    exit(1)
-
-try:
-    from parser import Parser
-except ImportError:
-    print("Erro: Arquivo 'parser.py' não encontrado.")
-    exit(1)
-
-try:
-    from code_generator import CodeGenerator
-except ImportError:
-    print("Erro: Arquivo 'code_generator.py' não encontrado.")
-    exit(1)
+from lexer import Lexer
+from parser import Parser, Literal  # Import Literal para o Otimizador
+from semantic import SemanticAnalyzer, SemanticError
+from asm_generator import MIPSGenerator
 
 
-def compilar(nome_arquivo_fonte):
-    """Função principal que executa todas as etapas do compilador."""
+# Otimização O1: Constant Folding
+def optimize_ast(node):
+    if type(node).__name__ == 'BinOp':
+        esq = optimize_ast(node.esq)
+        dir = optimize_ast(node.dir)
+        if type(esq).__name__ == 'Literal' and type(dir).__name__ == 'Literal':
+            val = 0
+            if node.op == '+':
+                val = esq.valor + dir.valor
+            elif node.op == '*':
+                val = esq.valor * dir.valor
+            elif node.op == '-':
+                val = esq.valor - dir.valor
+            elif node.op == '/':
+                val = esq.valor // dir.valor
+            print(f"[O1] Otimizando: {esq.valor} {node.op} {dir.valor} -> {val}")
+            return Literal(val, esq.tipo)
+        return node
+    return node
 
-    nome_arquivo_saida = nome_arquivo_fonte.replace('.asi', '.c')
 
-    print(f"--- Iniciando compilação de '{nome_arquivo_fonte}' ---")
+def compilar_v3(arquivo, otimizacao=0):
+    print(f"--- Compilando {arquivo} (V3 - Assembly MIPS) [Nível Otimização: O{otimizacao}] ---")
+    with open(arquivo, 'r') as f:
+        cod = f.read()
 
+    # 1. Lexer
+    lex = Lexer(cod)
     try:
-        # Lê o código fonte
-        with open(nome_arquivo_fonte, 'r', encoding='utf-8') as f:
-            codigo_fonte = f.read()
+        tokens = lex.criar_tokens()
+    except SyntaxError as e:
+        print(e); return
 
-        # 1. Análise Léxica
-        print("Etapa 1: Análise Léxica...")
-        lexer = Lexer(codigo_fonte)
-        tokens = lexer.criar_tokens()
+    # 2. Parser
+    par = Parser(tokens)
+    try:
+        ast = par.parse()
+    except SyntaxError as e:
+        print(e); return
 
-        # Descomente para debug
-        # print("--- Tokens Gerados ---")
-        # for t in tokens: print(t)
+    # 3. Semântica
+    sem = SemanticAnalyzer()
+    try:
+        sem.visit(ast)
+        print(">> Análise Semântica: Sucesso.")
+    except SemanticError as e:
+        print(f">> ERRO SEMÂNTICO: {e}");
+        return
 
-        # 2. Análise Sintática
-        print("Etapa 2: Análise Sintática...")
-        parser = Parser(tokens)
-        ast = parser.parse()
+    # 4. Otimização
+    if otimizacao >= 1:
+        print(">> Aplicando Otimização O1 (Constant Folding)...")
+        for decl in ast.declaracoes:
+            if hasattr(decl, 'valor') and decl.valor:
+                decl.valor = optimize_ast(decl.valor)
 
-        # Descomente para debug
-        # print("\n--- AST Gerada ---")
-        # for no in ast: print(no)
-
-        # 3. Geração de Código
-        print("Etapa 3: Geração de Código...")
-        gerador = CodeGenerator(ast)
-        codigo_c = gerador.gerar_codigo()
-
-        # 4. Salvar arquivo C
-        with open(nome_arquivo_saida, 'w', encoding='utf-8') as f:
-            f.write(codigo_c)
-
-        print(f"\n--- Compilação concluída com sucesso! ---")
-        print(f"Código C gerado em: '{nome_arquivo_saida}'")
-
-        # Exibe o código C gerado
-        print("\n--- Código C Gerado ---")
-        print(codigo_c)
-
-    except FileNotFoundError:
-        print(f"ERRO: O arquivo '{nome_arquivo_fonte}' não foi encontrado.")
+    # 5. Geração Assembly
+    gen = MIPSGenerator()
+    try:
+        asm = gen.generate(ast)
     except Exception as e:
-        print(f"\n--- ERRO DURANTE A COMPILAÇÃO ---")
-        print(f"Detalhe: {e}")
-        # (Em um compilador real, imprimiríamos a pilha de erro)
-        # import traceback
-        # traceback.print_exc()
+        print(f"ERRO GERAÇÃO: {e}")
+        import traceback
+        traceback.print_exc()
+        return
+
+    out = arquivo.replace('.asi', '.asm')
+    with open(out, 'w') as f:
+        f.write(asm)
+    print(f">> Assembly gerado em: {out}")
+    print("-" * 20)
+    print(asm)
 
 
-# --- Execução ---
 if __name__ == "__main__":
-    # Certifique-se de ter um arquivo 'teste.asi' no mesmo diretório
-    compilar('teste.asi')
+    # Gera arquivo de teste completo
+    with open("teste_v3.asi", "w") as f:
+        f.write("""
+        funcao main() {
+            // TESTE V2: VETORES
+            // Cria vetor tamanho 5
+            meu_vetor[5].inteiro;
+
+            // TESTE V1: LOOP FOR (PARA)
+            // Obs: Sintaxe exige ; após o incremento no parser
+            ate(i.inteiro = 0; i < 5; i = i + 1;) {
+                meu_vetor[i] = i * 10;
+            }
+
+            // TESTE V3: CASTING + CONSTANT FOLDING
+            x.inteiro = 10 + 5;
+            y.decimal = 3.99;
+            z.inteiro = (inteiro) y; // Cast float -> int
+
+            res.inteiro = meu_vetor[2]; // Deve ser 20
+            escreva(res);
+            escreva(z); // Deve ser 3
+        }
+        """)
+
+    compilar_v3("teste_v3.asi", otimizacao=1)

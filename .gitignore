@@ -1,38 +1,43 @@
---- Arquivos de Cache e Bytecode do Python ---
-
-pycache/
+# --- Python (Cache e Bytecode) ---
+__pycache__/
 *.py[cod]
 *$py.class
 
---- Ambientes Virtuais (ex: venv) ---
-
+# --- Ambientes Virtuais ---
 venv/
 ENV/
 env/
 *.env
 .env
 
---- Arquivos de IDEs (ex: VSCode, PyCharm) ---
-
+# --- IDEs ---
 .vscode/
 .idea/
 
---- Arquivos de Sistema Operacional ---
-
+# --- Sistema Operacional ---
 .DS_Store
 Thumbs.db
 
---- Arquivos Gerados pelo Compilador (Saída C) ---
-
-*.c
+# --- Compilador V1/V2 (Saídas em C) ---
+# Ignora executáveis e objetos compilados
 *.o
 *.out
 *.exe
 
-Exceções: Mantenha os arquivos .c se eles forem exemplos
-
-Mas no nosso caso, o 'teste.c' é gerado, então deve ser ignorado.
-
+# Ignora arquivos C gerados automaticamente
 teste.c
 saida.c
 saida
+
+# Nota: Se você quiser ignorar TODOS os .c exceto exemplos, descomente as linhas abaixo:
+# *.c
+# !exemplo.c
+
+# --- Compilador V3 (Saídas em Assembly MIPS) ---
+# Ignora o arquivo de teste gerado automaticamente pelo main.py
+teste_v3.asi
+
+# Ignora os arquivos Assembly gerados (saída do compilador)
+*.asm
+# Se quiser guardar asm feitos à mão, ignore apenas o gerado:
+# teste_v3.asm
